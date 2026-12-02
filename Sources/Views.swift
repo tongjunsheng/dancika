@@ -2,6 +2,7 @@ import SwiftUI
 import Foundation
 import CoreFoundation
 import UniformTypeIdentifiers
+import AVFoundation
 
 @main
 struct DanCiKaApp: App {

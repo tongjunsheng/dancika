@@ -9,6 +9,8 @@ jobs:
   build:
     runs-on: macos-15
     timeout-minutes: 30
+    permissions:
+      contents: write
 
     steps:
       - name: 拉取代码
@@ -64,3 +66,13 @@ jobs:
           name: build-log
           path: build.log
           retention-days: 7
+
+      - name: 失败时把错误日志写回仓库（便于查看）
+        if: failure()
+        run: |
+          if [ -f build.log ]; then tail -n 300 build.log > ci-error.log; else echo "no build.log" > ci-error.log; fi
+          git config user.name "ci-bot"
+          git config user.email "ci-bot@users.noreply.github.com"
+          git add -f ci-error.log
+          git commit -m "ci: build error log" || true
+          git push || true
