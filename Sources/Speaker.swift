@@ -77,17 +77,29 @@ final class Speaker: NSObject, ObservableObject {
         return out.trimmingCharacters(in: CharacterSet(charactersIn: "_"))
     }
 
+    /// 音频在 bundle 里的位置可能是 audio/、Resources/audio/ 或根目录，
+    /// 三种都试一遍，避免打包结构变化导致找不到录音。
+    private static let audioSubdirs: [String?] = ["audio", "Resources/audio", nil]
+
     static func audioURL(for text: String) -> URL? {
         let key = slug(text)
         guard !key.isEmpty else { return nil }
-        return Bundle.main.url(forResource: key, withExtension: "mp3", subdirectory: "audio")
-            ?? Bundle.main.url(forResource: key, withExtension: "mp3")
+        for dir in audioSubdirs {
+            if let u = Bundle.main.url(forResource: key, withExtension: "mp3", subdirectory: dir) {
+                return u
+            }
+        }
+        return nil
     }
 
     /// App 里是否带了内置音频包
     static var hasBundledAudio: Bool {
-        Bundle.main.url(forResource: "audio", withExtension: nil) != nil
-            || Bundle.main.urls(forResourcesWithExtension: "mp3", subdirectory: "audio")?.isEmpty == false
+        for dir in audioSubdirs {
+            if Bundle.main.urls(forResourcesWithExtension: "mp3", subdirectory: dir)?.isEmpty == false {
+                return true
+            }
+        }
+        return false
     }
 
     // MARK: - 系统音色
