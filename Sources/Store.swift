@@ -75,6 +75,12 @@ final class Store: ObservableObject {
             logs = p.logs
             prefs = p.prefs
         }
+        // 老版本要是存了一个“紧凑版”音色，这里自动放开，改用设备上质量最高的音色
+        if !prefs.voiceID.isEmpty,
+           Speaker.qualityLabel(prefs.voiceID).isEmpty,
+           Speaker.hasHighQualityVoice {
+            prefs.voiceID = ""
+        }
     }
 
     func save() {

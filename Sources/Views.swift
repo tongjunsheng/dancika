@@ -520,16 +520,22 @@ struct SettingsView: View {
 
     private var voices: [AVSpeechSynthesisVoice] { Speaker.englishVoices }
 
+    private func voiceRowTitle(_ v: AVSpeechSynthesisVoice) -> String {
+        let q = Speaker.qualityLabel(v.identifier)
+        if q.isEmpty { return "\(v.name)  ·  \(v.language)" }
+        return "\(v.name)  ·  \(v.language)  ·  \(q)"
+    }
+
     var body: some View {
         NavigationStack {
             Form {
-                Section("发音") {
+                Section {
                     Picker("音色", selection: Binding(
                         get: { store.prefs.voiceID },
                         set: { store.prefs.voiceID = $0; store.save() })) {
-                        Text("系统默认").tag("")
+                        Text("自动（挑最好的）").tag("")
                         ForEach(voices, id: \.identifier) { v in
-                            Text("\(v.name)  ·  \(v.language)").tag(v.identifier)
+                            Text(voiceRowTitle(v)).tag(v.identifier)
                         }
                     }
 
@@ -543,6 +549,14 @@ struct SettingsView: View {
 
                     Button("试听一下") {
                         speaker.speak("vocabulary", voiceID: store.prefs.voiceID, rate: store.prefs.rate)
+                    }
+                } header: {
+                    Text("发音")
+                } footer: {
+                    if Speaker.hasHighQualityVoice {
+                        Text("当前已在用设备上音质最好的英文音色。想换口音可以在上面切换。")
+                    } else {
+                        Text("现在用的是手机自带的“紧凑版”音色，听起来会比较机械。想要接近真人：设置 → 辅助功能 → 朗读内容 → 声音 → 英语 → 下载 Ava 或 Samantha（带“优质/增强”字样的），下载完回到这里就会自动用上。")
                     }
                 }
 
