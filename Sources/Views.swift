@@ -553,10 +553,15 @@ struct SettingsView: View {
                 } header: {
                     Text("发音")
                 } footer: {
-                    if Speaker.hasHighQualityVoice {
-                        Text("当前已在用设备上音质最好的英文音色。想换口音可以在上面切换。")
-                    } else {
-                        Text("现在用的是手机自带的“紧凑版”音色，听起来会比较机械。想要接近真人：设置 → 辅助功能 → 朗读内容 → 声音 → 英语 → 下载 Ava 或 Samantha（带“优质/增强”字样的），下载完回到这里就会自动用上。")
+                    VStack(alignment: .leading, spacing: 6) {
+                        if Speaker.hasBundledAudio {
+                            Text("已内置 271 个常用词的真人录音，这些词直接播录音；你自己新加的词会用下面的系统音色。")
+                        }
+                        if Speaker.hasHighQualityVoice {
+                            Text("系统音色方面，当前已在用设备上音质最好的英文音色，想换口音可以在上面切换。")
+                        } else {
+                            Text("系统音色现在用的是手机自带的“紧凑版”，会比较机械。想更好：设置 → 辅助功能 → 朗读内容 → 声音 → 英语 → 下载 Ava 或 Samantha（带“优质/增强”字样的）。")
+                        }
                     }
                 }
 

@@ -1,29 +1,47 @@
 import AVFoundation
 import Foundation
 
-/// 用系统自带的语音合成朗读，完全离线，不用联网也不用 Key。
-final class Speaker: ObservableObject {
+/// 朗读：优先播放内置真人级音频（Resources/audio/*.mp3），
+/// 没有对应录音时退回系统语音合成（完全离线）。
+final class Speaker: NSObject, ObservableObject {
 
     private let synth = AVSpeechSynthesizer()
+    private var player: AVAudioPlayer?
     private var sessionReady = false
+
+    private func activateSession() {
+        guard !sessionReady else { return }
+        let session = AVAudioSession.sharedInstance()
+        try? session.setCategory(.playback, mode: .spokenAudio, options: [.duckOthers])
+        try? session.setActive(true)
+        sessionReady = true
+    }
 
     func speak(_ text: String, voiceID: String = "", rate: Float = 0.45) {
         guard !text.isEmpty else { return }
-
-        if !sessionReady {
-            let session = AVAudioSession.sharedInstance()
-            try? session.setCategory(.playback, mode: .spokenAudio, options: [.duckOthers])
-            try? session.setActive(true)
-            sessionReady = true
-        }
+        activateSession()
 
         synth.stopSpeaking(at: .immediate)
+        player?.stop()
+        player = nil
 
+        // 1) 有内置录音就放录音
+        if let url = Speaker.audioURL(for: text) {
+            if let p = try? AVAudioPlayer(contentsOf: url) {
+                p.enableRate = true
+                p.rate = min(max(rate / 0.5, 0.5), 2.0)
+                p.prepareToPlay()
+                p.play()
+                player = p
+                return
+            }
+        }
+
+        // 2) 否则用系统音色合成
         let utter = AVSpeechUtterance(string: text)
         if !voiceID.isEmpty, let v = AVSpeechSynthesisVoice(identifier: voiceID) {
             utter.voice = v
         } else if let best = Speaker.bestEnglishVoice {
-            // 没手动选音色时，自动用设备上质量最高的那个（Premium > Enhanced）
             utter.voice = best
         } else {
             utter.voice = AVSpeechSynthesisVoice(language: "en-US")
@@ -34,7 +52,45 @@ final class Speaker: ObservableObject {
 
     func stop() {
         synth.stopSpeaking(at: .immediate)
+        player?.stop()
+        player = nil
     }
+
+    // MARK: - 内置音频
+
+    /// 把单词转成和打包音频一致的文件名：小写、只留英文数字、其余变下划线。
+    static func slug(_ s: String) -> String {
+        var out = ""
+        for scalar in s.lowercased().unicodeScalars {
+            let v = scalar.value
+            let isDigit = v >= 48 && v <= 57
+            let isLower = v >= 97 && v <= 122
+            if isDigit || isLower {
+                out.unicodeScalars.append(scalar)
+            } else {
+                out.append("_")
+            }
+        }
+        while out.contains("__") {
+            out = out.replacingOccurrences(of: "__", with: "_")
+        }
+        return out.trimmingCharacters(in: CharacterSet(charactersIn: "_"))
+    }
+
+    static func audioURL(for text: String) -> URL? {
+        let key = slug(text)
+        guard !key.isEmpty else { return nil }
+        return Bundle.main.url(forResource: key, withExtension: "mp3", subdirectory: "audio")
+            ?? Bundle.main.url(forResource: key, withExtension: "mp3")
+    }
+
+    /// App 里是否带了内置音频包
+    static var hasBundledAudio: Bool {
+        Bundle.main.url(forResource: "audio", withExtension: nil) != nil
+            || Bundle.main.urls(forResourcesWithExtension: "mp3", subdirectory: "audio")?.isEmpty == false
+    }
+
+    // MARK: - 系统音色
 
     /// 设备上所有英语音色，质量高的排前面。
     static var englishVoices: [AVSpeechSynthesisVoice] {
@@ -49,7 +105,7 @@ final class Speaker: ObservableObject {
             }
     }
 
-    /// 自动挑一个“最好听”的英文音色：优先 en-US，其次同等质量里的其他英语口音。
+    /// 自动挑一个“最好听”的英文音色：优先 en-US。
     static var bestEnglishVoice: AVSpeechSynthesisVoice? {
         let all = englishVoices
         guard !all.isEmpty else { return nil }
@@ -64,7 +120,7 @@ final class Speaker: ObservableObject {
         englishVoices.contains { $0.quality != .default }
     }
 
-    /// 当前某个音色 id 的显示质量标签。
+    /// 某个音色 id 的质量标签。
     static func qualityLabel(_ id: String) -> String {
         guard let v = AVSpeechSynthesisVoice(identifier: id) else { return "" }
         switch v.quality {
